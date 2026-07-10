@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Routinework — 睡眠ルーチン & 記録</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --ink:#1c2230; --sub:#5b6472; --line:#e3e7ee;
+    --accent:#3b6ef6; --accent-soft:#e7eeff;
+    --good:#2e9e6b; --warn:#d98a1f; --bad:#d1495b; --zone:#f4d35e;
+    --sleep:#5566d6; --ex:#2e9e6b; --bath:#e08a3c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#12151c; --card:#1b1f28; --ink:#e8ecf3; --sub:#9aa4b2; --line:#2b313d;
+      --accent:#6f96ff; --accent-soft:#232c44; }
+  }
+  :root[data-theme="dark"]{ --bg:#12151c; --card:#1b1f28; --ink:#e8ecf3; --sub:#9aa4b2; --line:#2b313d; --accent:#6f96ff; --accent-soft:#232c44; }
+  :root[data-theme="light"]{ --bg:#f7f8fa; --card:#fff; --ink:#1c2230; --sub:#5b6472; --line:#e3e7ee; --accent:#3b6ef6; --accent-soft:#e7eeff; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 80px}
+  header h1{font-size:1.4rem;margin:0 0 2px}
+  header p{color:var(--sub);margin:0 0 18px;font-size:.9rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px;margin:0 0 16px}
+  .card h2{font-size:1.05rem;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .grid{display:grid;gap:12px}
+  @media(min-width:560px){ .g2{grid-template-columns:1fr 1fr} .g3{grid-template-columns:1fr 1fr 1fr} }
+  label{display:block;font-size:.82rem;color:var(--sub);margin:0 0 4px}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);
+    border-radius:9px;background:var(--bg);color:var(--ink);font-size:.95rem;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+  button{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;font-size:.92rem;
+    font-weight:600;background:var(--accent);color:#fff;font-family:inherit}
+  button.ghost{background:var(--accent-soft);color:var(--accent)}
+  button.mini{padding:5px 9px;font-size:.8rem}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--sub);font-weight:600;font-size:.78rem}
+  .muted{color:var(--sub);font-size:.85rem}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:600}
+  .sched td:first-child{white-space:nowrap;color:var(--sub);font-variant-numeric:tabular-nums}
+  .zone-box{background:linear-gradient(0deg,var(--accent-soft),var(--accent-soft));
+    border:1px dashed var(--accent);border-radius:10px;padding:12px;margin-top:10px}
+  .big{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .stat .k{font-size:.75rem;color:var(--sub)}
+  .stat .v{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.78rem;color:var(--sub);margin-top:6px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .scrollx{overflow-x:auto}
+  .del{color:var(--bad);background:transparent;font-weight:600;padding:3px 6px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px}
+  .chk{display:flex;align-items:center;gap:6px}
+  .chk input{width:auto}
+  .note{font-size:.8rem;color:var(--sub);margin-top:8px}
+  svg{max-width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌙 Routinework</h1>
+    <p>起床時刻から1日を逆算 ／ 睡眠・運動・入浴を記録して傾向を把握します。データはこの端末のブラウザ内だけに保存されます。</p>
+  </header>
+
+  <!-- 設定・逆算スケジュール -->
+  <section class="card">
+    <h2>⚙️ ルーチン設定</h2>
+    <div class="grid g3">
+      <div>
+        <label for="wake">毎日そろえる起床時刻</label>
+        <input type="time" id="wake" value="07:00">
+      </div>
+      <div>
+        <label for="dur">目標睡眠時間(h)</label>
+        <input type="number" id="dur" value="7.5" step="0.5" min="4" max="11">
+      </div>
+      <div>
+        <label for="caf">カフェイン締切(就寝の何時間前)</label>
+        <input type="number" id="caf" value="8" step="1" min="0" max="12">
+      </div>
+    </div>
+    <div class="zone-box" id="zoneBox"></div>
+    <div class="scrollx"><table class="sched" id="sched"></table></div>
+    <p class="note">💡 就寝目標は「起床時刻を固定して目標睡眠時間を確保する時刻(＝起床＋24h−目標睡眠)」。眠気が強まる窓は「起床＋15〜16時間」です。</p>
+  </section>
+
+  <!-- 記録入力 -->
+  <section class="card">
+    <h2>✍️ 今日の記録</h2>
+    <div class="grid g3">
+      <div><label for="d_date">日付</label><input type="date" id="d_date"></div>
+      <div><label for="d_bed">就寝時刻</label><input type="time" id="d_bed"></div>
+      <div><label for="d_wake">起床時刻</label><input type="time" id="d_wake" value="07:00"></div>
+    </div>
+    <div class="grid g3" style="margin-top:12px">
+      <div>
+        <label for="d_rest">休養感(すっきり感) 1〜5</label>
+        <select id="d_rest">
+          <option value="">-</option><option>1</option><option>2</option>
+          <option selected>3</option><option>4</option><option>5</option>
+        </select>
+      </div>
+      <div><label for="d_exmin">運動(分) ※0なら無し</label><input type="number" id="d_exmin" value="0" min="0" step="5"></div>
+      <div><label for="d_extype">運動の種類</label>
+        <input type="text" id="d_extype" placeholder="例: ウォーキング" list="exlist">
+        <datalist id="exlist"><option>ウォーキング</option><option>ランニング</option><option>筋トレ</option><option>ストレッチ</option><option>自転車</option></datalist>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div><label for="d_bath">入浴の時刻(湯船) ※空欄なら無し</label><input type="time" id="d_bath"></div>
+      <div><label for="d_memo">メモ</label><input type="text" id="d_memo" placeholder="任意"></div>
+    </div>
+    <div class="toolbar">
+      <button class="ghost" id="fillToday">今日の日付を入れる</button>
+      <button id="save">記録を保存</button>
+    </div>
+    <p class="note" id="saveHint"></p>
+  </section>
+
+  <!-- 傾向 -->
+  <section class="card">
+    <h2>📊 傾向(直近<span id="rangeN">14</span>日)</h2>
+    <div class="row" style="margin-bottom:12px">
+      <div style="max-width:150px">
+        <label for="range">集計期間(日)</label>
+        <select id="range"><option>7</option><option selected>14</option><option>30</option><option>90</option></select>
+      </div>
+    </div>
+    <div class="grid g3" id="stats"></div>
+
+    <div style="margin-top:16px">
+      <div class="muted" style="font-weight:600;margin-bottom:4px">睡眠時間の推移</div>
+      <div id="chartSleep" class="scrollx"></div>
+    </div>
+    <div style="margin-top:16px">
+      <div class="muted" style="font-weight:600;margin-bottom:4px">就寝・起床時刻の推移(点線=目標)</div>
+      <div id="chartTimes" class="scrollx"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--sleep)"></i>就寝</span>
+        <span><i class="sw" style="background:var(--accent)"></i>起床</span>
+        <span><i class="sw" style="background:var(--ex)"></i>運動した日</span>
+        <span><i class="sw" style="background:var(--bath)"></i>入浴した日</span>
+      </div>
+    </div>
+    <div id="insight" class="zone-box" style="margin-top:16px"></div>
+  </section>
+
+  <!-- 記録一覧 -->
+  <section class="card">
+    <h2>🗒️ 記録一覧</h2>
+    <div class="scrollx"><table id="logTable"></table></div>
+    <div class="toolbar">
+      <button class="ghost mini" id="exportBtn">CSV書き出し</button>
+      <label class="ghost mini" style="padding:5px 9px;border-radius:9px;color:var(--accent);background:var(--accent-soft);cursor:pointer">
+        CSV読み込み<input type="file" id="importFile" accept=".csv" style="display:none">
+      </label>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const KEY = "routinework.logs.v1";
+const CFG = "routinework.cfg.v1";
+
+/* ---------- 時刻ユーティリティ ---------- */
+const toMin = t => { if(!t) return null; const [h,m]=t.split(":").map(Number); return h*60+m; };
+const fmt = m => { m=((m%1440)+1440)%1440; const h=Math.floor(m/60), mm=m%60;
+  return String(h).padStart(2,"0")+":"+String(mm).padStart(2,"0"); };
+// 就寝→起床の睡眠時間(分)。日をまたぐ場合を考慮
+function sleepMinutes(bed, wake){
+  const b=toMin(bed), w=toMin(wake); if(b==null||w==null) return null;
+  let d = w - b; if(d<=0) d += 1440; return d;
+}
+
+/* ---------- 設定と逆算スケジュール ---------- */
+function loadCfg(){ try{return JSON.parse(localStorage.getItem(CFG))||{}}catch{return {}} }
+function saveCfg(){ localStorage.setItem(CFG, JSON.stringify({
+  wake:$("#wake").value, dur:$("#dur").value, caf:$("#caf").value })); }
+
+function renderSchedule(){
+  const wake = toMin($("#wake").value);
+  const dur = parseFloat($("#dur").value)||7.5;
+  const cafH = parseInt($("#caf").value)||8;
+  if(wake==null) return;
+  // 就寝目標: 起床時刻を固定し、目標睡眠時間を確保する時刻 = 起床 +(24h−目標睡眠)
+  const bed = wake + 1440 - dur*60;
+  const awakeH = ((1440 - dur*60)/60).toFixed(1);   // 起床→就寝までの覚醒時間
+  const w15 = wake + 15*60, w16 = wake + 16*60;      // 眠気が強まる窓(起床+15〜16h)
+  // 睡眠禁止時間帯(覚醒維持ゾーン): 就寝の 4〜1 時間前
+  const zStart = bed - 4*60, zEnd = bed - 1*60;
+  $("#zoneBox").innerHTML =
+    `<div class="muted">🚫 睡眠禁止時間帯(入眠しにくい覚醒維持ゾーン)</div>
+     <div class="big">${fmt(zStart)} 〜 ${fmt(zEnd)}</div>
+     <div class="muted">就寝の1〜4時間前は体内時計の覚醒シグナルが最も強く、早く寝ようとしても眠れません。
+     焦らずリラックスして過ごし、就寝目標 <b>${fmt(bed)}</b>(起床から約${awakeH}h後)以降に眠気が来てから布団へ。</div>`;
+
+  const rows = [
+    ["🌅 "+fmt(wake), "起床。カーテンを開けて光を浴びる"],
+    ["🍳 〜"+fmt(wake+60), "朝食(体内時計を合わせる)"],
+    ["☕ 〜"+fmt(bed-cafH*60), `カフェインはここまで(就寝${cafH}h前)`],
+    ["🍽️ 〜"+fmt(bed-3*60), "夕食を済ませる(就寝3h前)"],
+    ["🚫 "+fmt(zStart)+"〜"+fmt(zEnd), "睡眠禁止時間帯 — 寝ようとしない"],
+    ["🛁 "+fmt(bed-105), "入浴(就寝90〜120分前)"],
+    ["📵 "+fmt(bed-60), "スマホ・PCをやめ照明を落とす"],
+    ["😴 "+fmt(w15)+"〜"+fmt(w16), "眠気が強まる窓(起床+15〜16h)"],
+    ["🛏️ "+fmt(bed), `就寝目標(起床から約${awakeH}h後)`],
+  ];
+  $("#sched").innerHTML = "<tr><th>時刻</th><th>やること</th></tr>" +
+    rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+}
+
+/* ---------- ログ保存 ---------- */
+function loadLogs(){ try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return []} }
+function saveLogs(a){ localStorage.setItem(KEY, JSON.stringify(a)); }
+
+function saveEntry(){
+  const date=$("#d_date").value;
+  if(!date){ $("#saveHint").textContent="⚠️ 日付を入れてください"; return; }
+  const entry={
+    date,
+    bed:$("#d_bed").value||"",
+    wake:$("#d_wake").value||"",
+    rest:$("#d_rest").value||"",
+    exmin:parseInt($("#d_exmin").value)||0,
+    extype:$("#d_extype").value.trim(),
+    bath:$("#d_bath").value||"",
+    memo:$("#d_memo").value.trim()
+  };
+  let logs=loadLogs();
+  const i=logs.findIndex(l=>l.date===date);
+  if(i>=0) logs[i]=entry; else logs.push(entry);
+  logs.sort((a,b)=>a.date<b.date?1:-1);
+  saveLogs(logs);
+  $("#saveHint").textContent = (i>=0?"✅ 上書き保存しました":"✅ 保存しました")+"（"+date+"）";
+  renderAll();
+}
+
+function deleteEntry(date){
+  if(!confirm(date+" の記録を削除しますか？")) return;
+  saveLogs(loadLogs().filter(l=>l.date!==date));
+  renderAll();
+}
+window.deleteEntry = deleteEntry;
+
+/* ---------- 集計 ---------- */
+function recent(n){
+  const logs=loadLogs();
+  const cut=new Date(); cut.setDate(cut.getDate()-(n-1));
+  const cutS=cut.toISOString().slice(0,10);
+  return logs.filter(l=>l.date>=cutS);
+}
+const avg = a => a.length? a.reduce((x,y)=>x+y,0)/a.length : null;
+function sd(a){ if(a.length<2) return null; const m=avg(a);
+  return Math.sqrt(avg(a.map(x=>(x-m)**2))); }
+
+function renderStats(){
+  const n=parseInt($("#range").value); $("#rangeN").textContent=n;
+  const logs=recent(n);
+  const durs=logs.map(l=>sleepMinutes(l.bed,l.wake)).filter(x=>x!=null);
+  const beds=logs.map(l=>toMin(l.bed)).filter(x=>x!=null).map(x=>x<720?x+1440:x); // 深夜就寝を連続化
+  const wakes=logs.map(l=>toMin(l.wake)).filter(x=>x!=null);
+  const rests=logs.map(l=>parseFloat(l.rest)).filter(x=>!isNaN(x));
+  const exDays=logs.filter(l=>l.exmin>0).length;
+  const exMin=logs.reduce((s,l)=>s+(l.exmin||0),0);
+  const bathDays=logs.filter(l=>l.bath).length;
+
+  const stats=[
+    ["記録日数", logs.length+" 日"],
+    ["平均睡眠時間", durs.length? (avg(durs)/60).toFixed(1)+" h":"—"],
+    ["休養感の平均", rests.length? avg(rests).toFixed(1)+" / 5":"—"],
+    ["就寝時刻のばらつき", beds.length>1? "±"+Math.round(sd(beds))+" 分":"—"],
+    ["起床時刻のばらつき", wakes.length>1? "±"+Math.round(sd(wakes))+" 分":"—"],
+    ["運動", exDays+" 日 / 計"+exMin+"分"],
+    ["入浴(湯船)", bathDays+" 日"],
+    ["平均就寝", beds.length? fmt(Math.round(avg(beds))):"—"],
+    ["平均起床", wakes.length? fmt(Math.round(avg(wakes))):"—"],
+  ];
+  $("#stats").innerHTML = stats.map(s=>
+    `<div class="stat"><div class="k">${s[0]}</div><div class="v">${s[1]}</div></div>`).join("");
+
+  renderInsight(n, durs, beds, wakes, rests, exDays, exMin);
+}
+
+function renderInsight(n, durs, beds, wakes, rests, exDays, exMin){
+  const t=[];
+  const goal=parseFloat($("#dur").value)*60;
+  if(durs.length){
+    const a=avg(durs);
+    if(a<goal-30) t.push(`平均睡眠が目標より約${Math.round((goal-a)/10)*10}分短めです。就寝を少し早めるか起床を見直しましょう。`);
+    else t.push(`平均睡眠は目標付近を保てています。`);
+  }
+  if(wakes.length>1 && sd(wakes)>45) t.push(`起床時刻のばらつきが大きめ(±${Math.round(sd(wakes))}分)。まず起床をそろえると体内時計が安定します。`);
+  else if(wakes.length>1) t.push(`起床時刻がよくそろっています。この調子で。`);
+  const exWeek = exMin * 7 / n;
+  if(exWeek < 150) t.push(`運動は週あたり約${Math.round(exWeek)}分ペース。目安の週150分に向けて日中の運動を足しましょう。`);
+  else t.push(`運動は週150分の目安を達成できています。`);
+  if(rests.length && avg(rests)<3) t.push(`休養感が低め。入浴を就寝90〜120分前に、就寝前の飲酒・スマホを控えてみてください。`);
+  $("#insight").innerHTML = `<div class="muted" style="font-weight:600">🔎 傾向からの気づき</div>` +
+    (t.length? "<ul style='margin:6px 0 0;padding-left:18px'>"+t.map(x=>`<li>${x}</li>`).join("")+"</ul>"
+             : "<div class='muted'>記録がたまると、ここに気づきが表示されます。</div>");
+}
+
+/* ---------- チャート(自前SVG) ---------- */
+function chartSleep(){
+  const n=parseInt($("#range").value);
+  const logs=recent(n).slice().sort((a,b)=>a.date<b.date?-1:1);
+  const data=logs.map(l=>({date:l.date, v:sleepMinutes(l.bed,l.wake)})).filter(d=>d.v!=null);
+  const W=Math.max(320, data.length*34+40), H=180, pad=30;
+  if(!data.length){ $("#chartSleep").innerHTML="<p class='muted'>睡眠データがありません。</p>"; return; }
+  const maxH=Math.max(10*60, ...data.map(d=>d.v));
+  const goal=parseFloat($("#dur").value)*60;
+  const x=i=> pad + i*((W-pad*2)/Math.max(1,data.length-1||1));
+  const bw=Math.min(26,(W-pad*2)/data.length-6);
+  const y=v=> H-24 - (v/maxH)*(H-40);
+  let bars="";
+  data.forEach((d,i)=>{
+    const cx = data.length===1? W/2 : x(i);
+    const h=(d.v/maxH)*(H-40);
+    const col = d.v>=goal? "var(--good)": d.v>=goal-60? "var(--warn)":"var(--bad)";
+    bars+=`<rect x="${cx-bw/2}" y="${H-24-h}" width="${bw}" height="${h}" rx="3" fill="${col}">
+      <title>${d.date}: ${(d.v/60).toFixed(1)}h</title></rect>`;
+    if(i%Math.ceil(data.length/8||1)===0)
+      bars+=`<text x="${cx}" y="${H-8}" font-size="9" text-anchor="middle" fill="var(--sub)">${d.date.slice(5)}</text>`;
+  });
+  const gy=y(goal);
+  $("#chartSleep").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="睡眠時間の推移">
+    <line x1="${pad}" x2="${W-pad}" y1="${gy}" y2="${gy}" stroke="var(--accent)" stroke-dasharray="4 4" stroke-width="1.5"/>
+    <text x="${W-pad}" y="${gy-4}" font-size="9" text-anchor="end" fill="var(--accent)">目標 ${(goal/60).toFixed(1)}h</text>
+    ${bars}</svg>`;
+}
+
+function chartTimes(){
+  const n=parseInt($("#range").value);
+  const logs=recent(n).slice().sort((a,b)=>a.date<b.date?-1:1);
+  const data=logs.map(l=>({date:l.date,
+    bed:(toMin(l.bed)!=null? (toMin(l.bed)<720?toMin(l.bed)+1440:toMin(l.bed)):null),
+    wake:toMin(l.wake), ex:l.exmin>0, bath:!!l.bath}));
+  if(!data.length){ $("#chartTimes").innerHTML="<p class='muted'>データがありません。</p>"; return; }
+  const W=Math.max(320,data.length*34+40), H=200, pad=34;
+  // y軸: 18:00(=1080) 〜 翌12:00(=2160) を上下に
+  const lo=18*60, hi=36*60;
+  const x=i=> data.length===1? W/2 : pad + i*((W-pad*2)/(data.length-1));
+  const y=m=> 20 + ( (m-lo)/(hi-lo) )*(H-46);
+  const tgtBed=(function(){ const wk=toMin($("#wake").value); let b=wk+1440-parseFloat($("#dur").value)*60; if(b<720)b+=1440; return b; })();
+  const tgtWake=toMin($("#wake").value);
+  function line(sel,col){
+    const pts=data.map((d,i)=> d[sel]!=null? `${x(i)},${y(d[sel])}`:null).filter(Boolean).join(" ");
+    return pts? `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/>`:"";
+  }
+  let dots="";
+  data.forEach((d,i)=>{
+    if(d.bed!=null) dots+=`<circle cx="${x(i)}" cy="${y(d.bed)}" r="4" fill="${d.bath?'var(--bath)':'var(--sleep)'}"><title>${d.date} 就寝 ${fmt(d.bed)}</title></circle>`;
+    if(d.wake!=null) dots+=`<circle cx="${x(i)}" cy="${y(d.wake)}" r="4" fill="${d.ex?'var(--ex)':'var(--accent)'}"><title>${d.date} 起床 ${fmt(d.wake)}</title></circle>`;
+    if(i%Math.ceil(data.length/8||1)===0)
+      dots+=`<text x="${x(i)}" y="${H-6}" font-size="9" text-anchor="middle" fill="var(--sub)">${d.date.slice(5)}</text>`;
+  });
+  // 目標線
+  const tb=y(tgtBed), tw=y(tgtWake);
+  $("#chartTimes").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="就寝起床時刻の推移">
+    <line x1="${pad}" x2="${W-pad}" y1="${tb}" y2="${tb}" stroke="var(--sleep)" stroke-dasharray="3 4" stroke-width="1" opacity=".7"/>
+    <line x1="${pad}" x2="${W-pad}" y1="${tw}" y2="${tw}" stroke="var(--accent)" stroke-dasharray="3 4" stroke-width="1" opacity=".7"/>
+    <text x="${pad}" y="${tb-3}" font-size="8" fill="var(--sleep)">目標就寝 ${fmt(tgtBed)}</text>
+    <text x="${pad}" y="${tw-3}" font-size="8" fill="var(--accent)">目標起床 ${fmt(tgtWake)}</text>
+    ${line("bed","var(--sleep)")}${line("wake","var(--accent)")}${dots}</svg>`;
+}
+
+/* ---------- 一覧 ---------- */
+function renderTable(){
+  const logs=loadLogs();
+  if(!logs.length){ $("#logTable").innerHTML="<tr><td class='muted'>まだ記録がありません。</td></tr>"; return; }
+  const head="<tr><th>日付</th><th>就寝</th><th>起床</th><th>睡眠</th><th>休養感</th><th>運動</th><th>入浴</th><th>メモ</th><th></th></tr>";
+  const body=logs.map(l=>{
+    const sm=sleepMinutes(l.bed,l.wake);
+    return `<tr>
+      <td>${l.date}</td><td>${l.bed||"—"}</td><td>${l.wake||"—"}</td>
+      <td>${sm!=null?(sm/60).toFixed(1)+"h":"—"}</td>
+      <td>${l.rest||"—"}</td>
+      <td>${l.exmin>0? l.exmin+"分"+(l.extype?"("+l.extype+")":""):"—"}</td>
+      <td>${l.bath||"—"}</td>
+      <td>${l.memo||""}</td>
+      <td><button class="del" onclick="deleteEntry('${l.date}')">削除</button></td>
+    </tr>`;
+  }).join("");
+  $("#logTable").innerHTML=head+body;
+}
+
+/* ---------- CSV ---------- */
+function exportCSV(){
+  const logs=loadLogs();
+  const cols=["date","bed","wake","rest","exmin","extype","bath","memo"];
+  const esc=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const csv=[cols.join(",")].concat(logs.map(l=>cols.map(c=>esc(l[c])).join(","))).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="routinework_"+new Date().toISOString().slice(0,10)+".csv";
+  a.click();
+}
+function importCSV(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    const lines=r.result.split(/\r?\n/).filter(Boolean);
+    const cols=lines.shift().split(",").map(s=>s.replace(/^"|"$/g,""));
+    const parse=line=>{ const out=[]; let cur="",q=false;
+      for(let i=0;i<line.length;i++){ const c=line[i];
+        if(q){ if(c=='"'&&line[i+1]=='"'){cur+='"';i++} else if(c=='"'){q=false} else cur+=c; }
+        else{ if(c=='"')q=true; else if(c==','){out.push(cur);cur=""} else cur+=c; } }
+      out.push(cur); return out; };
+    const rows=lines.map(l=>{ const v=parse(l); const o={};
+      cols.forEach((c,i)=>o[c]=v[i]); o.exmin=parseInt(o.exmin)||0; return o; });
+    const map={}; loadLogs().concat(rows).forEach(l=>{ if(l.date) map[l.date]=l; });
+    const merged=Object.values(map).sort((a,b)=>a.date<b.date?1:-1);
+    saveLogs(merged); renderAll();
+    $("#saveHint").textContent="✅ CSVを読み込みました（"+rows.length+"件）";
+  };
+  r.readAsText(file);
+}
+
+/* ---------- 初期化 ---------- */
+function renderAll(){ renderSchedule(); renderStats(); chartSleep(); chartTimes(); renderTable(); }
+
+function init(){
+  const c=loadCfg();
+  if(c.wake)$("#wake").value=c.wake; if(c.dur)$("#dur").value=c.dur; if(c.caf)$("#caf").value=c.caf;
+  const today=new Date().toISOString().slice(0,10);
+  $("#d_date").value=today;
+  ["wake","dur","caf"].forEach(id=>$("#"+id).addEventListener("input",()=>{saveCfg();renderAll();}));
+  $("#wake").addEventListener("input",()=>{ $("#d_wake").value=$("#wake").value; });
+  $("#save").addEventListener("click",saveEntry);
+  $("#fillToday").addEventListener("click",()=>$("#d_date").value=new Date().toISOString().slice(0,10));
+  $("#range").addEventListener("change",()=>{renderStats();chartSleep();chartTimes();});
+  $("#exportBtn").addEventListener("click",exportCSV);
+  $("#importFile").addEventListener("change",e=>{ if(e.target.files[0]) importCSV(e.target.files[0]); });
+  renderAll();
+}
+init();
+</script>
+</body>
+</html>
