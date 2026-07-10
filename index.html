@@ -95,10 +95,11 @@
   <section class="card">
     <h2>✍️ 今日の記録</h2>
     <div class="grid g3">
-      <div><label for="d_date">日付</label><input type="date" id="d_date"></div>
+      <div><label for="d_date">日付（起きた日）</label><input type="date" id="d_date"></div>
       <div><label for="d_bed">就寝時刻</label><input type="time" id="d_bed"></div>
       <div><label for="d_wake">起床時刻</label><input type="time" id="d_wake" value="07:00"></div>
     </div>
+    <p class="note" id="durPreview">💡 日付は「その朝に起きた日」を選びます。就寝が0時を過ぎても、実際の時刻をそのまま入れればOK（前夜の就寝として自動計算されます）。</p>
     <div class="grid g3" style="margin-top:12px">
       <div>
         <label for="d_rest">休養感(すっきり感) 1〜5</label>
@@ -424,6 +425,18 @@ function importCSV(file){
   r.readAsText(file);
 }
 
+/* ---------- 入力プレビュー ---------- */
+const HINT="💡 日付は「その朝に起きた日」を選びます。就寝が0時を過ぎても、実際の時刻をそのまま入れればOK（前夜の就寝として自動計算されます）。";
+function updateDurPreview(){
+  const sm=sleepMinutes($("#d_bed").value, $("#d_wake").value);
+  const el=$("#durPreview");
+  if(sm==null){ el.innerHTML=HINT; return; }
+  const h=Math.floor(sm/60), m=sm%60;
+  const cross = toMin($("#d_bed").value) > toMin($("#d_wake").value); // 就寝>起床＝日をまたぐ
+  el.innerHTML=`😴 この記録の睡眠時間: <b>${(sm/60).toFixed(1)} h</b>（${h}時間${m>0?m+"分":""}）`
+    + (cross? "　※0時をまたいで計算しています" : "");
+}
+
 /* ---------- 初期化 ---------- */
 function renderAll(){ renderSchedule(); renderStats(); chartSleep(); chartTimes(); renderTable(); }
 
@@ -433,7 +446,9 @@ function init(){
   const today=new Date().toISOString().slice(0,10);
   $("#d_date").value=today;
   ["wake","dur","caf"].forEach(id=>$("#"+id).addEventListener("input",()=>{saveCfg();renderAll();}));
-  $("#wake").addEventListener("input",()=>{ $("#d_wake").value=$("#wake").value; });
+  $("#wake").addEventListener("input",()=>{ $("#d_wake").value=$("#wake").value; updateDurPreview(); });
+  ["d_bed","d_wake"].forEach(id=>$("#"+id).addEventListener("input",updateDurPreview));
+  updateDurPreview();
   $("#save").addEventListener("click",saveEntry);
   $("#fillToday").addEventListener("click",()=>$("#d_date").value=new Date().toISOString().slice(0,10));
   $("#range").addEventListener("change",()=>{renderStats();chartSleep();chartTimes();});
