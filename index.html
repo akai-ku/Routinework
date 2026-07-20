@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Routinework — スクリーンタイムを減らす</title>
+<style>
+  :root {
+    --bg: #f6f5f1;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --sub: #6b7280;
+    --accent: #2f7d5d;
+    --accent-soft: #e3f0ea;
+    --line: #e5e3dc;
+    --danger: #b4544a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181d;
+      --card: #1f232b;
+      --ink: #e8e6e1;
+      --sub: #9aa0ab;
+      --accent: #5cae8c;
+      --accent-soft: #24352e;
+      --line: #2d323c;
+      --danger: #d07a71;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    padding: 1.5rem 1rem 4rem;
+  }
+  main { max-width: 560px; margin: 0 auto; display: grid; gap: 1rem; }
+  header { text-align: center; padding: .5rem 0 1rem; }
+  header h1 { font-size: 1.4rem; letter-spacing: .02em; }
+  header p { color: var(--sub); font-size: .85rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1.1rem 1.2rem;
+  }
+  .card h2 { font-size: .95rem; color: var(--sub); font-weight: 600; margin-bottom: .7rem; }
+  .streak-row { display: flex; gap: 1rem; }
+  .streak-row .card { flex: 1; text-align: center; }
+  .big { font-size: 2rem; font-weight: 700; color: var(--accent); }
+  .unit { font-size: .8rem; color: var(--sub); }
+
+  /* timer */
+  #timer-display {
+    font-size: 3rem;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    margin: .3rem 0 .8rem;
+  }
+  .btn-row { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
+  button {
+    font: inherit;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: .45rem .95rem;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.preset.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .timer-note { text-align: center; color: var(--sub); font-size: .8rem; margin-top: .7rem; }
+
+  /* routines */
+  ul#routine-list { list-style: none; display: grid; gap: .4rem; }
+  #routine-list li {
+    display: flex; align-items: center; gap: .6rem;
+    padding: .55rem .7rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  #routine-list li.done { background: var(--accent-soft); border-color: var(--accent); }
+  #routine-list li.done .label { text-decoration: line-through; color: var(--sub); }
+  #routine-list input[type=checkbox] { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+  #routine-list .label { flex: 1; }
+  #routine-list .remove {
+    border: none; background: none; color: var(--sub);
+    font-size: 1rem; padding: 0 .3rem;
+  }
+  #routine-list .remove:hover { color: var(--danger); }
+  .add-row { display: flex; gap: .5rem; margin-top: .7rem; }
+  .add-row input {
+    flex: 1; font: inherit;
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: .45rem .7rem;
+    background: var(--bg); color: var(--ink);
+  }
+  #all-done-msg {
+    display: none;
+    margin-top: .7rem; text-align: center;
+    color: var(--accent); font-weight: 600; font-size: .9rem;
+  }
+
+  /* week chart */
+  #week-chart { display: flex; gap: .5rem; align-items: flex-end; height: 110px; }
+  .day-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .25rem; height: 100%; justify-content: flex-end; }
+  .bar {
+    width: 100%; max-width: 34px;
+    background: var(--accent);
+    border-radius: 6px 6px 2px 2px;
+    min-height: 2px;
+    opacity: .85;
+  }
+  .day-col.today .bar { opacity: 1; }
+  .day-label { font-size: .7rem; color: var(--sub); }
+  .day-min { font-size: .68rem; color: var(--sub); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🌿 Routinework</h1>
+    <p>スマホを見る代わりに、今日のルーティンを。</p>
+  </header>
+
+  <div class="streak-row">
+    <div class="card">
+      <h2>連続達成</h2>
+      <div class="big" id="streak">0</div>
+      <div class="unit">日</div>
+    </div>
+    <div class="card">
+      <h2>今日のオフライン時間</h2>
+      <div class="big" id="today-min">0</div>
+      <div class="unit">分</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>フォーカスタイマー — スマホを遠くに置いてスタート</h2>
+    <div id="timer-display">25:00</div>
+    <div class="btn-row" id="presets">
+      <button class="preset" data-min="15">15分</button>
+      <button class="preset active" data-min="25">25分</button>
+      <button class="preset" data-min="45">45分</button>
+    </div>
+    <div class="btn-row" style="margin-top:.6rem">
+      <button class="primary" id="start-btn">スタート</button>
+      <button id="reset-btn">リセット</button>
+    </div>
+    <p class="timer-note">完了するとオフライン時間として記録されます</p>
+  </div>
+
+  <div class="card">
+    <h2>今日のオフラインルーティン</h2>
+    <ul id="routine-list"></ul>
+    <div id="all-done-msg">🎉 今日のルーティン全達成!</div>
+    <div class="add-row">
+      <input id="new-routine" type="text" placeholder="ルーティンを追加(例:10分散歩)" maxlength="40">
+      <button id="add-btn">追加</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>この7日間のオフライン時間</h2>
+    <div id="week-chart"></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const KEY = "routinework-v1";
+  const DEFAULT_ROUTINES = ["朝はスマホを見る前に水を一杯飲む", "10分散歩する", "紙の本を10ページ読む", "寝る1時間前にスマホを別室に置く"];
+
+  const todayKey = () => {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  };
+  const dateKey = (d) =>
+    d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+  const load = () => {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* 破損時は初期化 */ }
+    return { routines: DEFAULT_ROUTINES.slice(), checks: {}, minutes: {}, achieved: [] };
+  };
+  const state = load();
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+  // ---------- routines ----------
+  const listEl = document.getElementById("routine-list");
+  const allDoneMsg = document.getElementById("all-done-msg");
+
+  function todaysChecks() {
+    const t = todayKey();
+    if (!state.checks[t]) state.checks[t] = {};
+    return state.checks[t];
+  }
+
+  function renderRoutines() {
+    const checks = todaysChecks();
+    listEl.innerHTML = "";
+    state.routines.forEach((name, i) => {
+      const li = document.createElement("li");
+      if (checks[name]) li.classList.add("done");
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!checks[name];
+      cb.addEventListener("change", () => {
+        checks[name] = cb.checked;
+        updateAchievement();
+        save();
+        renderRoutines();
+        renderStats();
+      });
+
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = name;
+
+      const rm = document.createElement("button");
+      rm.className = "remove";
+      rm.textContent = "×";
+      rm.title = "削除";
+      rm.addEventListener("click", () => {
+        state.routines.splice(i, 1);
+        updateAchievement();
+        save();
+        renderRoutines();
+        renderStats();
+      });
+
+      li.append(cb, label, rm);
+      listEl.appendChild(li);
+    });
+
+    const allDone = state.routines.length > 0 && state.routines.every((n) => checks[n]);
+    allDoneMsg.style.display = allDone ? "block" : "none";
+  }
+
+  function updateAchievement() {
+    const t = todayKey();
+    const checks = todaysChecks();
+    const allDone = state.routines.length > 0 && state.routines.every((n) => checks[n]);
+    const idx = state.achieved.indexOf(t);
+    if (allDone && idx === -1) state.achieved.push(t);
+    if (!allDone && idx !== -1) state.achieved.splice(idx, 1);
+  }
+
+  document.getElementById("add-btn").addEventListener("click", addRoutine);
+  document.getElementById("new-routine").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") addRoutine();
+  });
+  function addRoutine() {
+    const input = document.getElementById("new-routine");
+    const name = input.value.trim();
+    if (!name || state.routines.includes(name)) return;
+    state.routines.push(name);
+    input.value = "";
+    updateAchievement();
+    save();
+    renderRoutines();
+    renderStats();
+  }
+
+  // ---------- timer ----------
+  const display = document.getElementById("timer-display");
+  const startBtn = document.getElementById("start-btn");
+  let presetMin = 25;
+  let endTime = null;   // epoch ms
+  let tick = null;
+
+  function fmt(sec) {
+    sec = Math.max(0, Math.round(sec));
+    return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+  }
+
+  document.getElementById("presets").addEventListener("click", (e) => {
+    const btn = e.target.closest(".preset");
+    if (!btn || endTime) return;
+    presetMin = Number(btn.dataset.min);
+    document.querySelectorAll(".preset").forEach((b) => b.classList.toggle("active", b === btn));
+    display.textContent = fmt(presetMin * 60);
+  });
+
+  startBtn.addEventListener("click", () => {
+    if (endTime) { // 実行中 → 中断(記録なし)
+      stopTimer();
+      return;
+    }
+    endTime = Date.now() + presetMin * 60 * 1000;
+    startBtn.textContent = "中断";
+    tick = setInterval(() => {
+      const remain = (endTime - Date.now()) / 1000;
+      if (remain <= 0) {
+        finishTimer();
+      } else {
+        display.textContent = fmt(remain);
+      }
+    }, 250);
+  });
+
+  document.getElementById("reset-btn").addEventListener("click", stopTimer);
+
+  function stopTimer() {
+    clearInterval(tick);
+    endTime = null;
+    startBtn.textContent = "スタート";
+    display.textContent = fmt(presetMin * 60);
+  }
+
+  function finishTimer() {
+    const t = todayKey();
+    state.minutes[t] = (state.minutes[t] || 0) + presetMin;
+    save();
+    stopTimer();
+    display.textContent = "完了!";
+    renderStats();
+    if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+      new Notification("Routinework", { body: presetMin + "分のオフライン時間を達成しました 🌿" });
+    }
+  }
+
+  if ("Notification" in window && Notification.permission === "default") {
+    // タイマー完了を伝えるため一度だけ許可を求める(拒否されてもアプリは動く)
+    startBtn.addEventListener("click", () => Notification.requestPermission(), { once: true });
+  }
+
+  // ---------- stats ----------
+  function streak() {
+    const achieved = new Set(state.achieved);
+    let count = 0;
+    const d = new Date();
+    if (!achieved.has(dateKey(d))) d.setDate(d.getDate() - 1); // 今日未達成でも昨日までの連続は維持
+    while (achieved.has(dateKey(d))) {
+      count++;
+      d.setDate(d.getDate() - 1);
+    }
+    return count;
+  }
+
+  function renderStats() {
+    document.getElementById("streak").textContent = streak();
+    document.getElementById("today-min").textContent = state.minutes[todayKey()] || 0;
+
+    const chart = document.getElementById("week-chart");
+    chart.innerHTML = "";
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push(d);
+    }
+    const max = Math.max(30, ...days.map((d) => state.minutes[dateKey(d)] || 0));
+    const labels = ["日", "月", "火", "水", "木", "金", "土"];
+    days.forEach((d, i) => {
+      const min = state.minutes[dateKey(d)] || 0;
+      const col = document.createElement("div");
+      col.className = "day-col" + (i === 6 ? " today" : "");
+      const minEl = document.createElement("div");
+      minEl.className = "day-min";
+      minEl.textContent = min || "";
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      bar.style.height = (min / max) * 80 + "px";
+      const label = document.createElement("div");
+      label.className = "day-label";
+      label.textContent = labels[d.getDay()];
+      col.append(minEl, bar, label);
+      chart.appendChild(col);
+    });
+  }
+
+  renderRoutines();
+  renderStats();
+})();
+</script>
+</body>
+</html>
